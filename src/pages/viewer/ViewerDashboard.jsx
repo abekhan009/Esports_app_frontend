@@ -1,0 +1,215 @@
+import { useState, useEffect, useCallback } from 'react';
+import { TrendingUp, DollarSign, Users, Calendar } from 'lucide-react';
+import {
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis,
+  CartesianGrid, Tooltip, ResponsiveContainer,
+} from 'recharts';
+import AppLayout from '../../components/layout/AppLayout';
+import StatCard from '../../components/common/StatCard';
+import EmptyState from '../../components/common/EmptyState';
+import LoadingSpinner from '../../components/common/LoadingSpinner';
+import PageHeader from '../../components/common/PageHeader';
+import { getDashboard } from '../../services/reportService';
+import { formatPKR, formatDate } from '../../utils/format';
+
+const FILTERS = [
+  { label: 'Today',      value: 'today'  },
+  { label: 'This Week',  value: 'week'   },
+  { label: 'This Month', value: 'month'  },
+  { label: 'Custom',     value: 'custom' },
+];
+
+const PKRTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-white border border-slate-200 rounded-lg shadow-lg p-3 text-sm">
+      <p className="font-medium text-slate-700 mb-1">{label}</p>
+      {payload.map((p) => (
+        <p key={p.name} style={{ color: p.color }}>{p.name}: {formatPKR(p.value)}</p>
+      ))}
+    </div>
+  );
+};
+
+export default function ViewerDashboard() {
+  const [data, setData]       = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter]   = useState('month');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate]     = useState('');
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = { filter };
+      if (filter === 'custom' && startDate) {
+        params.startDate = startDate;
+        params.endDate   = endDate || startDate;
+        delete params.filter;
+      } else if (filter === 'today') {
+        const today = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
+        params.startDate = today;
+        params.endDate   = today;
+        delete params.filter;
+      }
+      setData(await getDashboard(params));
+    } catch {}
+    finally { setLoading(false); }
+  }, [filter, startDate, endDate]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  const t  = data?.rangeTotals  || {};
+  const td = data?.todayTotals  || {};
+
+  return (
+    <AppLayout>
+      <PageHeader title="Dashboard" subtitle="Financial overview — read-only view" />
+
+      {/* Filter bar */}
+      <div className="flex flex-wrap items-center gap-2 mb-6">
+        {FILTERS.map((f) => (
+          <button key={f.value} onClick={() => setFilter(f.value)}
+            className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-colors ${
+              filter === f.value
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'
+            }`}>
+            {f.label}
+          </button>
+        ))}
+        {filter === 'custom' && (
+          <div className="flex items-center gap-2">
+            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+              className="border border-slate-300 rounded-lg px-2 py-1 text-xs" />
+            <span className="text-slate-400 text-xs">to</span>
+            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
+              className="border border-slate-300 rounded-lg px-2 py-1 text-xs" />
+          </div>
+        )}
+      </div>
+
+      {/* Today */}
+      <div className="mb-2">
+        <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Today</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <StatCard title="Today's Sessions"      value={td.totalSessions    ?? 0}        icon={Calendar}   color="blue"   loading={loading} />
+          <StatCard title="Today's Gross Income"  value={formatPKR(td.totalGrossIncome)}  icon={DollarSign} color="green"  loading={loading} />
+          <StatCard title="Today's Sponsor Share" value={formatPKR(td.totalSponsorShare)} icon={Users}      color="orange" loading={loading} />
+          <StatCard title="Today's Our Earnings"  value={formatPKR(td.totalOurEarnings)}  icon={TrendingUp} color="teal"   loading={loading} />
+        </div>
+      </div>
+
+      {/* Period */}
+      <div className="mb-2">
+        <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
+          {filter === 'today' ? 'Today' : filter === 'week' ? 'This Week' : filter === 'month' ? 'This Month' : 'Selected Period'}
+        </h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <StatCard title="Total Sessions"  value={t.totalSessions    ?? 0}         icon={Calendar}   color="blue"   loading={loading} />
+          <StatCard title="Gross Income"    value={formatPKR(t.totalGrossIncome)}   icon={DollarSign} color="green"  loading={loading} />
+          <StatCard title="Sponsor Share"   value={formatPKR(t.totalSponsorShare)}  icon={Users}      color="orange" loading={loading} />
+          <StatCard title="Our Earnings"    value={formatPKR(t.totalOurEarnings)}   icon={TrendingUp} color="teal"   loading={loading} />
+        </div>
+      </div>
+
+      {/* Sponsor breakdown */}
+      {!loading && data?.sponsorBreakdown?.length > 0 && (
+        <div className="mb-6">
+          <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Sponsor Breakdown</h2>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {data.sponsorBreakdown.map((sp) => (
+              <div key={sp.sponsorId} className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-semibold text-slate-800 text-sm">{sp.sponsorName || 'Unknown'}</h3>
+                  <span className="text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-medium">
+                    {sp.totalSessions} session{sp.totalSessions !== 1 ? 's' : ''}
+                  </span>
+                </div>
+                <div className="space-y-1.5 text-sm">
+                  <div className="flex justify-between text-slate-600"><span>Gross Income</span><span className="font-medium">{formatPKR(sp.totalGrossIncome)}</span></div>
+                  <div className="flex justify-between text-slate-600"><span>Sponsor Share</span><span className="font-medium text-orange-600">{formatPKR(sp.totalSponsorShare)}</span></div>
+                  <div className="flex justify-between text-slate-600 border-t pt-1.5"><span className="font-medium">Our Earnings</span><span className="font-bold text-green-600">{formatPKR(sp.totalOurEarnings)}</span></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Charts */}
+      <div className="grid lg:grid-cols-2 gap-6 mb-6">
+        <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+          <h2 className="font-semibold text-slate-800 text-sm mb-4">Daily Income (Last 30 Days)</h2>
+          {loading ? <LoadingSpinner className="h-48" /> : data?.dailyData?.length > 0 ? (
+            <ResponsiveContainer width="100%" height={200}>
+              <AreaChart data={data.dailyData}>
+                <defs>
+                  <linearGradient id="colorEarnings" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%"  stopColor="#6366f1" stopOpacity={0.15} />
+                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} tickFormatter={(v) => v.slice(5)} />
+                <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                <Tooltip content={<PKRTooltip />} />
+                <Area type="monotone" dataKey="totalOurEarnings" name="Our Earnings" stroke="#6366f1" strokeWidth={2} fill="url(#colorEarnings)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : <EmptyState title="No chart data" />}
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
+          <h2 className="font-semibold text-slate-800 text-sm mb-4">Sponsor-wise Earnings</h2>
+          {loading ? <LoadingSpinner className="h-48" /> : data?.sponsorBreakdown?.length > 0 ? (
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={data.sponsorBreakdown} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v/1000).toFixed(0)}k`} />
+                <YAxis type="category" dataKey="sponsorName" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={120} />
+                <Tooltip content={<PKRTooltip />} />
+                <Bar dataKey="totalOurEarnings" name="Our Earnings" fill="#6366f1" radius={[0,4,4,0]} />
+                <Bar dataKey="totalSponsorShare" name="Sponsor Share" fill="#f97316" radius={[0,4,4,0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <EmptyState title="No sponsor data" />}
+        </div>
+      </div>
+
+      {/* Recent sessions — no edit/delete buttons */}
+      <div className="bg-white rounded-xl border border-slate-100 shadow-sm">
+        <div className="p-5 border-b border-slate-100">
+          <h2 className="font-semibold text-slate-800 text-sm">Recent Sessions</h2>
+        </div>
+        {loading ? <LoadingSpinner className="py-10" /> : !data?.recentSessions?.length ? (
+          <EmptyState title="No sessions yet" />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-100">
+                  {['Date','#','Sponsor','Gross Income','Sponsor Share','Our Earnings'].map((h) => (
+                    <th key={h} className="text-left px-5 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.recentSessions.map((s) => (
+                  <tr key={s._id} className="border-b border-slate-50 hover:bg-slate-50 transition-colors">
+                    <td className="px-5 py-3 text-slate-700 whitespace-nowrap">{formatDate(s.sessionDate)}</td>
+                    <td className="px-5 py-3 text-slate-500">{s.sessionNumber}</td>
+                    <td className="px-5 py-3 text-slate-700 font-medium">{s.sponsor?.name || '—'}</td>
+                    <td className="px-5 py-3 text-slate-700">{formatPKR(s.grossIncome)}</td>
+                    <td className="px-5 py-3 text-orange-600">{formatPKR(s.sponsorShare)}</td>
+                    <td className="px-5 py-3 text-green-600 font-semibold">{formatPKR(s.ourEarnings)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </AppLayout>
+  );
+}
