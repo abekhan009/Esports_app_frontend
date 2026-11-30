@@ -11,18 +11,18 @@ export default function StatCard({ title, value, subtitle, icon: Icon, color = '
   };
   const cls = colors[color] || colors.blue;
   return (
-    <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-5 flex items-start gap-4">
+    <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 sm:p-5 flex items-start gap-3 sm:gap-4">
       {Icon && (
-        <div className={`p-2.5 rounded-lg border ${cls} shrink-0`}>
-          <Icon className="h-5 w-5" />
+        <div className={`p-2 sm:p-2.5 rounded-lg border ${cls} shrink-0`}>
+          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-slate-500 uppercase tracking-wide truncate">{title}</p>
+        <p className="text-xs font-medium text-slate-500 uppercase tracking-wide leading-tight">{title}</p>
         {loading ? (
           <LoadingSpinner size="sm" className="mt-2 justify-start" />
         ) : (
-          <p className="mt-1 text-xl font-bold text-slate-800 truncate">{value}</p>
+          <p className="mt-1 text-base sm:text-xl font-bold text-slate-800 break-words">{value}</p>
         )}
         {subtitle && <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>}
       </div>

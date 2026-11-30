@@ -64,7 +64,7 @@ export default function ViewerReports() {
   return (
     <AppLayout>
       <PageHeader title="Monthly Reports" subtitle="Financial reports — read-only">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {['csv','xlsx','pdf'].map((fmt) => (
             <button key={fmt} onClick={() => handleExport(fmt)} disabled={Boolean(exporting)}
               className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors text-slate-700">
@@ -78,20 +78,22 @@ export default function ViewerReports() {
       </PageHeader>
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 mb-6 flex flex-wrap gap-3">
-        <select value={month} onChange={(e) => setMonth(Number(e.target.value))}
-          className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          {months.map((m) => <option key={m.v} value={m.v}>{m.l}</option>)}
-        </select>
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))}
-          className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          {years.map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
-        <select value={sponsor} onChange={(e) => setSponsor(e.target.value)}
-          className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-          <option value="">All Sponsors</option>
-          {sponsors.map((sp) => <option key={sp._id} value={sp._id}>{sp.name}</option>)}
-        </select>
+      <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 mb-6">
+        <div className="flex flex-wrap gap-3">
+          <select value={month} onChange={(e) => setMonth(Number(e.target.value))}
+            className="flex-1 min-w-[120px] px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            {months.map((m) => <option key={m.v} value={m.v}>{m.l}</option>)}
+          </select>
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))}
+            className="flex-1 min-w-[100px] px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <select value={sponsor} onChange={(e) => setSponsor(e.target.value)}
+            className="flex-1 min-w-[140px] px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All Sponsors</option>
+            {sponsors.map((sp) => <option key={sp._id} value={sp._id}>{sp.name}</option>)}
+          </select>
+        </div>
       </div>
 
       {loading ? <LoadingSpinner className="mt-20" size="lg" /> : (
@@ -104,9 +106,9 @@ export default function ViewerReports() {
               { label: 'Sponsor Share',  value: formatPKR(s.totalSponsorShare), color: 'text-orange-600' },
               { label: 'Our Earnings',   value: formatPKR(s.totalOurEarnings),  color: 'text-green-700' },
             ].map((item) => (
-              <div key={item.label} className="bg-white rounded-xl border border-slate-100 shadow-sm p-5">
-                <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-1">{item.label}</p>
-                <p className={`text-xl font-bold ${item.color || 'text-slate-800'}`}>{item.value}</p>
+              <div key={item.label} className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 sm:p-5">
+                <p className="text-xs text-slate-500 uppercase tracking-wide font-medium mb-1 leading-tight">{item.label}</p>
+                <p className={`text-base sm:text-xl font-bold break-words ${item.color || 'text-slate-800'}`}>{item.value}</p>
                 <p className="text-xs text-slate-400 mt-0.5">{getMonthName(month)} {year}</p>
               </div>
             ))}
@@ -116,8 +118,25 @@ export default function ViewerReports() {
             <>
               {data?.sponsorBreakdown?.length > 0 && (
                 <div className="bg-white rounded-xl border border-slate-100 shadow-sm mb-6">
-                  <div className="p-5 border-b border-slate-100"><h2 className="font-semibold text-slate-800">Sponsor-wise Breakdown</h2></div>
-                  <div className="overflow-x-auto">
+                  <div className="p-5 border-b border-slate-100">
+                    <h2 className="font-semibold text-slate-800">Sponsor-wise Breakdown</h2>
+                  </div>
+                  {/* Mobile cards */}
+                  <div className="sm:hidden divide-y divide-slate-100">
+                    {data.sponsorBreakdown.map((sp, i) => (
+                      <div key={i} className="p-4 space-y-1.5">
+                        <p className="font-semibold text-slate-800">{sp.sponsorName}</p>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span>{sp.sessions} session{sp.sessions !== 1 ? 's' : ''}</span>
+                          <span>Gross: <span className="text-slate-700 font-medium">{formatPKR(sp.grossIncome)}</span></span>
+                          <span>Sponsor: <span className="text-orange-600 font-medium">{formatPKR(sp.sponsorShare)}</span></span>
+                          <span>Ours: <span className="text-green-600 font-semibold">{formatPKR(sp.ourEarnings)}</span></span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {/* Desktop table */}
+                  <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead className="bg-slate-50 border-b border-slate-100">
                         <tr>
@@ -159,8 +178,25 @@ export default function ViewerReports() {
                     </ResponsiveContainer>
                   </div>
                   <div className="bg-white rounded-xl border border-slate-100 shadow-sm">
-                    <div className="p-5 border-b border-slate-100"><h2 className="font-semibold text-slate-800">Daily Breakdown</h2></div>
-                    <div className="overflow-x-auto">
+                    <div className="p-5 border-b border-slate-100">
+                      <h2 className="font-semibold text-slate-800">Daily Breakdown</h2>
+                    </div>
+                    {/* Mobile cards */}
+                    <div className="sm:hidden divide-y divide-slate-100">
+                      {data.dailyBreakdown.map((d) => (
+                        <div key={d.date} className="p-4 space-y-1.5">
+                          <p className="font-medium text-slate-700 text-sm">{d.date}</p>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                            <span>{d.sessions} session{d.sessions !== 1 ? 's' : ''}</span>
+                            <span>Gross: <span className="text-slate-700 font-medium">{formatPKR(d.grossIncome)}</span></span>
+                            <span>Sponsor: <span className="text-orange-600 font-medium">{formatPKR(d.sponsorShare)}</span></span>
+                            <span>Ours: <span className="text-green-600 font-semibold">{formatPKR(d.ourEarnings)}</span></span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {/* Desktop table */}
+                    <div className="hidden sm:block overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead className="bg-slate-50 border-b border-slate-100">
                           <tr>

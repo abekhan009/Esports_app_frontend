@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { PlusCircle, Pencil, ToggleLeft, ToggleRight, X, Check } from 'lucide-react';
+import { PlusCircle, Pencil, ToggleLeft, ToggleRight, X, Check, TrendingUp, TrendingDown } from 'lucide-react';
 import AppLayout from '../components/layout/AppLayout';
 import PageHeader from '../components/common/PageHeader';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -7,6 +7,7 @@ import EmptyState from '../components/common/EmptyState';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { useToast } from '../components/common/Toast';
 import { getSponsors, createSponsor, updateSponsor, updateSponsorStatus } from '../services/sponsorService';
+import { getSponsorProfitLoss } from '../services/reportService';
 import { formatPKR } from '../utils/format';
 
 const EMPTY_FORM = { name: '', sponsorPercentage: '' };
@@ -14,6 +15,7 @@ const EMPTY_FORM = { name: '', sponsorPercentage: '' };
 export default function Sponsors() {
   const toast = useToast();
   const [sponsors, setSponsors] = useState([]);
+  const [profitLoss, setProfitLoss] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [modal, setModal]       = useState(null); // null | 'add' | 'edit'
   const [editSponsor, setEditSponsor] = useState(null);
@@ -23,7 +25,14 @@ export default function Sponsors() {
 
   const load = async () => {
     setLoading(true);
-    try { setSponsors(await getSponsors('all')); }
+    try { 
+      const [spData, plData] = await Promise.all([
+        getSponsors('all'),
+        getSponsorProfitLoss({}),
+      ]);
+      setSponsors(spData);
+      setProfitLoss(plData.profitLoss || []);
+    }
     catch { toast('Failed to load sponsors.', 'error'); }
     finally { setLoading(false); }
   };
@@ -88,52 +97,107 @@ export default function Sponsors() {
         <EmptyState title="No sponsors found" action={<button onClick={openAdd} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">Add Sponsor</button>} />
       ) : (
         <div className="grid gap-4">
-          {sponsors.map((sp) => (
-            <div key={sp._id} className={`bg-white rounded-xl border shadow-sm p-5 ${sp.status === 'inactive' ? 'border-slate-200 opacity-70' : 'border-slate-100'}`}>
-              <div className="flex flex-wrap items-start gap-4 justify-between">
-                <div className="flex items-center gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-slate-900">{sp.name}</h3>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${sp.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
-                        {sp.status}
+          {sponsors.map((sp) => {
+            const plData = profitLoss.find(p => p.sponsorId === sp._id) || {};
+            const isProfit = (plData.profitLoss || 0) >= 0;
+            
+            return (
+              <div key={sp._id} className={`bg-white rounded-xl border shadow-sm p-5 ${sp.status === 'inactive' ? 'border-slate-200 opacity-70' : 'border-slate-100'}`}>
+                <div className="flex flex-wrap items-start gap-4 justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-semibold text-slate-900">{sp.name}</h3>
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${sp.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}`}>
+                          {sp.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Commission: <strong>{sp.sponsorPercentage}%</strong> · Our share: <strong>{sp.ourPercentage}%</strong>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => openEdit(sp)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit">
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => setToggleConfirm(sp)}
+                      className={`p-2 rounded-lg transition-colors ${sp.status === 'active' ? 'text-slate-400 hover:text-orange-600 hover:bg-orange-50' : 'text-slate-400 hover:text-green-600 hover:bg-green-50'}`}
+                      title={sp.status === 'active' ? 'Deactivate' : 'Activate'}
+                    >
+                      {sp.status === 'active' ? <ToggleRight className="h-4 w-4" /> : <ToggleLeft className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Profit/Loss Section - Prominent Display */}
+                {plData.totalInvestment !== undefined && (
+                  <div className={`mb-4 p-4 rounded-lg border-2 ${
+                    isProfit 
+                      ? 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-200' 
+                      : 'bg-gradient-to-r from-red-50 to-orange-50 border-red-200'
+                  }`}>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        {isProfit ? (
+                          <TrendingUp className="h-5 w-5 text-green-600" />
+                        ) : (
+                          <TrendingDown className="h-5 w-5 text-red-600" />
+                        )}
+                        <h4 className={`font-bold text-sm ${isProfit ? 'text-green-800' : 'text-red-800'}`}>
+                          {isProfit ? 'IN PROFIT' : 'IN LOSS'}
+                        </h4>
+                      </div>
+                      <span className={`text-xs px-3 py-1 rounded-full font-semibold ${
+                        isProfit ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                      }`}>
+                        ROI: {plData.roi >= 0 ? '+' : ''}{plData.roi}%
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Commission: <strong>{sp.sponsorPercentage}%</strong> · Our share: <strong>{sp.ourPercentage}%</strong>
-                    </p>
+                    
+                    <div className="grid grid-cols-2 gap-3 mb-2">
+                      <div>
+                        <p className="text-xs text-slate-600 mb-1">Total Invested (Slot Costs)</p>
+                        <p className="text-lg font-bold text-red-700">{formatPKR(plData.totalInvestment || 0)}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-slate-600 mb-1">Total Returns ({sp.sponsorPercentage}% Commission)</p>
+                        <p className="text-lg font-bold text-green-700">{formatPKR(plData.totalReturns || 0)}</p>
+                      </div>
+                    </div>
+                    
+                    <div className={`pt-3 border-t ${isProfit ? 'border-green-200' : 'border-red-200'}`}>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold text-slate-700">Net {isProfit ? 'Profit' : 'Loss'}:</span>
+                        <span className={`text-xl font-bold ${isProfit ? 'text-green-700' : 'text-red-700'}`}>
+                          {isProfit ? '+' : ''}{formatPKR(plData.profitLoss || 0)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Sponsor paid {formatPKR(plData.totalInvestment || 0)} for slots and received {formatPKR(plData.totalReturns || 0)} back as their {sp.sponsorPercentage}% commission
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => openEdit(sp)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit">
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => setToggleConfirm(sp)}
-                    className={`p-2 rounded-lg transition-colors ${sp.status === 'active' ? 'text-slate-400 hover:text-orange-600 hover:bg-orange-50' : 'text-slate-400 hover:text-green-600 hover:bg-green-50'}`}
-                    title={sp.status === 'active' ? 'Deactivate' : 'Activate'}
-                  >
-                    {sp.status === 'active' ? <ToggleRight className="h-4 w-4" /> : <ToggleLeft className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
+                )}
 
-              {/* Stats */}
-              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  { label: 'Total Sessions',  value: sp.totalSessions, plain: true },
-                  { label: 'Gross Income',    value: formatPKR(sp.totalGrossIncome || 0) },
-                  { label: 'Sponsor Share',   value: formatPKR(sp.totalSponsorShare || 0), color: 'text-orange-600' },
-                  { label: 'Our Earnings',    value: formatPKR(sp.totalOurEarnings  || 0), color: 'text-green-600' },
-                ].map((item) => (
-                  <div key={item.label} className="bg-slate-50 rounded-lg p-3">
-                    <p className="text-xs text-slate-500 mb-0.5">{item.label}</p>
-                    <p className={`font-semibold text-sm ${item.color || 'text-slate-800'}`}>{item.value}</p>
-                  </div>
-                ))}
+                {/* Stats */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: 'Total Sessions',  value: sp.totalSessions, plain: true },
+                    { label: 'Gross Income',    value: formatPKR(sp.totalGrossIncome || 0) },
+                    { label: 'Sponsor Commission',   value: formatPKR(sp.totalSponsorShare || 0), color: 'text-orange-600' },
+                    { label: 'Our Earnings',    value: formatPKR(sp.totalOurEarnings  || 0), color: 'text-green-600' },
+                  ].map((item) => (
+                    <div key={item.label} className="bg-slate-50 rounded-lg p-3">
+                      <p className="text-xs text-slate-500 mb-0.5">{item.label}</p>
+                      <p className={`font-semibold text-sm ${item.color || 'text-slate-800'}`}>{item.value}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

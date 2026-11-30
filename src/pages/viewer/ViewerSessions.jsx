@@ -109,7 +109,7 @@ export default function ViewerSessions() {
 
       {/* Filters */}
       <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 mb-4">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input type="text" placeholder="Search sponsor, org, notes…" value={filters.search}
@@ -132,7 +132,7 @@ export default function ViewerSessions() {
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
           <input type="date" value={filters.startDate} onChange={(e) => set('startDate', e.target.value)}
             className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           <input type="date" value={filters.endDate} onChange={(e) => set('endDate', e.target.value)}
@@ -151,56 +151,103 @@ export default function ViewerSessions() {
         </div>
       </div>
 
-      {/* Table — no edit/delete column */}
+      {/* Sessions list */}
       <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
         {loading ? <LoadingSpinner className="py-16" /> : sessions.length === 0 ? (
           <EmptyState title="No sessions found" message="Try adjusting your filters." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50">
-                <tr>
-                  <th className="w-8 px-2 py-3" />
-                  {['Date','#','Sponsor','Slot From','Slot Cost','Position','Prize Won','Gross Income','Our Earnings'].map((h) => (
-                    <th key={h} className="text-left px-3 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sessions.map((s) => {
-                  const exp = expandedRow === s._id;
-                  const hasExtra = s.slotOrganisation || s.slotCost > 0 || s.finishPosition || s.prizePool > 0 || s.notes;
-                  return [
-                    <tr key={s._id} className={`border-b border-slate-50 transition-colors ${exp ? 'bg-indigo-50/40' : 'hover:bg-slate-50'}`}>
-                      <td className="px-2 py-3">
-                        <button onClick={() => setExpandedRow(exp ? null : s._id)} className="p-1 text-slate-300 hover:text-slate-600 rounded">
-                          {exp ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className={`h-3.5 w-3.5 ${hasExtra ? 'text-indigo-400':''}`} />}
-                        </button>
-                      </td>
-                      <td className="px-3 py-3 text-slate-700 whitespace-nowrap">{formatDate(s.sessionDate)}</td>
-                      <td className="px-3 py-3 text-slate-500">{s.sessionNumber}</td>
-                      <td className="px-3 py-3 font-medium text-slate-800 whitespace-nowrap">{s.sponsor?.name || '—'}</td>
-                      <td className="px-3 py-3">
-                        {s.slotOrganisation
-                          ? <span className="inline-flex items-center gap-1 text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap"><Building2 className="h-3 w-3" />{s.slotOrganisation}</span>
-                          : <span className="text-slate-300">—</span>}
-                      </td>
-                      <td className="px-3 py-3">{s.slotCost > 0 ? <span className="text-red-600 font-medium">{formatPKR(s.slotCost)}</span> : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-3">
-                        {s.finishPosition
-                          ? <span className={`font-semibold whitespace-nowrap ${s.finishPosition<=3?'text-amber-600':'text-slate-600'}`}>{posLabel(s.finishPosition)}</span>
-                          : <span className="text-slate-300">—</span>}
-                      </td>
-                      <td className="px-3 py-3">{s.prizePool > 0 ? <span className="text-green-600 font-medium">{formatPKR(s.prizePool)}</span> : <span className="text-slate-300">—</span>}</td>
-                      <td className="px-3 py-3 text-slate-700 whitespace-nowrap">{formatPKR(s.grossIncome)}</td>
-                      <td className="px-3 py-3 text-green-600 font-semibold whitespace-nowrap">{formatPKR(s.ourEarnings)}</td>
-                    </tr>,
-                    exp && <DetailRow key={`${s._id}-d`} session={s} />,
-                  ];
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            {/* Mobile: card list */}
+            <div className="sm:hidden divide-y divide-slate-100">
+              {sessions.map((s) => {
+                const isExpanded = expandedRow === s._id;
+                const hasExtra = s.slotOrganisation || s.slotCost > 0 || s.finishPosition || s.prizePool > 0 || s.notes;
+                return (
+                  <div key={s._id} className="p-4">
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div>
+                        <p className="text-xs text-slate-500">{formatDate(s.sessionDate)} · #{s.sessionNumber}</p>
+                        <p className="font-semibold text-slate-800 text-sm mt-0.5">{s.sponsor?.name || '—'}</p>
+                      </div>
+                      <span className="text-sm font-bold text-green-600 shrink-0">{formatPKR(s.ourEarnings)}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 mb-2">
+                      <span>Gross: <span className="font-medium text-slate-700">{formatPKR(s.grossIncome)}</span></span>
+                      {s.finishPosition && (
+                        <span className={s.finishPosition <= 3 ? 'text-amber-600 font-semibold' : ''}>
+                          {posLabel(s.finishPosition)}
+                        </span>
+                      )}
+                      {s.slotOrganisation && <span className="text-purple-600">{s.slotOrganisation}</span>}
+                      {s.slotCost > 0 && <span className="text-red-600">Slot: {formatPKR(s.slotCost)}</span>}
+                    </div>
+                    {hasExtra && (
+                      <button
+                        onClick={() => setExpandedRow(isExpanded ? null : s._id)}
+                        className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700"
+                      >
+                        {isExpanded ? <><ChevronUp className="h-3.5 w-3.5" /> Less</> : <><ChevronDown className="h-3.5 w-3.5" /> More details</>}
+                      </button>
+                    )}
+                    {isExpanded && (
+                      <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+                        {s.notes && <p className="text-slate-600"><span className="font-medium">Notes:</span> {s.notes}</p>}
+                        {s.prizePool > 0 && <p className="text-green-600">Prize pool: {formatPKR(s.prizePool)}</p>}
+                        {s.slotCost > 0 && <p className="text-red-600">Slot cost: −{formatPKR(s.slotCost)}</p>}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop: full table */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50">
+                  <tr>
+                    <th className="w-8 px-2 py-3" />
+                    {['Date','#','Sponsor','Slot From','Slot Cost','Position','Prize Won','Gross Income','Our Earnings'].map((h) => (
+                      <th key={h} className="text-left px-3 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessions.map((s) => {
+                    const exp = expandedRow === s._id;
+                    const hasExtra = s.slotOrganisation || s.slotCost > 0 || s.finishPosition || s.prizePool > 0 || s.notes;
+                    return [
+                      <tr key={s._id} className={`border-b border-slate-50 transition-colors ${exp ? 'bg-indigo-50/40' : 'hover:bg-slate-50'}`}>
+                        <td className="px-2 py-3">
+                          <button onClick={() => setExpandedRow(exp ? null : s._id)} className="p-1 text-slate-300 hover:text-slate-600 rounded">
+                            {exp ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className={`h-3.5 w-3.5 ${hasExtra ? 'text-indigo-400':''}`} />}
+                          </button>
+                        </td>
+                        <td className="px-3 py-3 text-slate-700 whitespace-nowrap">{formatDate(s.sessionDate)}</td>
+                        <td className="px-3 py-3 text-slate-500">{s.sessionNumber}</td>
+                        <td className="px-3 py-3 font-medium text-slate-800 whitespace-nowrap">{s.sponsor?.name || '—'}</td>
+                        <td className="px-3 py-3">
+                          {s.slotOrganisation
+                            ? <span className="inline-flex items-center gap-1 text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap"><Building2 className="h-3 w-3" />{s.slotOrganisation}</span>
+                            : <span className="text-slate-300">—</span>}
+                        </td>
+                        <td className="px-3 py-3">{s.slotCost > 0 ? <span className="text-red-600 font-medium">{formatPKR(s.slotCost)}</span> : <span className="text-slate-300">—</span>}</td>
+                        <td className="px-3 py-3">
+                          {s.finishPosition
+                            ? <span className={`font-semibold whitespace-nowrap ${s.finishPosition<=3?'text-amber-600':'text-slate-600'}`}>{posLabel(s.finishPosition)}</span>
+                            : <span className="text-slate-300">—</span>}
+                        </td>
+                        <td className="px-3 py-3">{s.prizePool > 0 ? <span className="text-green-600 font-medium">{formatPKR(s.prizePool)}</span> : <span className="text-slate-300">—</span>}</td>
+                        <td className="px-3 py-3 text-slate-700 whitespace-nowrap">{formatPKR(s.grossIncome)}</td>
+                        <td className="px-3 py-3 text-green-600 font-semibold whitespace-nowrap">{formatPKR(s.ourEarnings)}</td>
+                      </tr>,
+                      exp && <DetailRow key={`${s._id}-d`} session={s} />,
+                    ];
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

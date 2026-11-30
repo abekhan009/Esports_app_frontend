@@ -5,7 +5,9 @@ node_modules/
 dist/
 dist-ssr/
 
-# Environment variables — NEVER commit real credentials
+# Environment variables
+# .env.development and .env.production are committed (safe, no secrets)
+# .env and .env.local contain local overrides and are gitignored
 .env
 .env.local
 .env.*.local

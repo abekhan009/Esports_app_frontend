@@ -15,6 +15,16 @@ export const getSponsorReport = async (id, params = {}) => {
   return data;
 };
 
+export const getSponsorProfitLoss = async (params = {}) => {
+  const { data } = await api.get('/reports/sponsor-profit-loss', { params });
+  return data;
+};
+
+export const getTeamPerformance = async (params = {}) => {
+  const { data } = await api.get('/reports/team-performance', { params });
+  return data;
+};
+
 export const getSettings = async () => {
   const { data } = await api.get('/settings');
   return data.settings;
